@@ -1,59 +1,319 @@
 # Smart Irrigation System Using Machine Learning
 
-An academically honest, reproducible IoT 429 project that uses the supplied sensor dataset to classify its documented `Best Time` schedule-window label. It profiles the workbook, audits data quality, compares a majority-class baseline with a shallow decision tree, evaluates on a later chronological holdout, saves figures and predictions, and serializes the fitted scikit-learn pipeline.
+**IoT 429 - Machine Learning for IoT**
 
-> **Important:** The workbook's `Notes` sheet describes the data as semi-synthetic: environmental readings are based on real logs, while soil moisture and irrigation targets are simulated, with injected missing values, sensor faults/outliers, and label flips. `Best Time` is based on time of collection, not measured plant water need. This model is a coursework demonstration; it is not validated irrigation advice and it does not operate a physical pump.
+An academically honest, reproducible smart-irrigation coursework project that profiles a supplied Excel workbook, compares a majority-class baseline with a shallow decision-tree classifier, evaluates the model on a later chronological holdout, saves plots and predictions, and provides a Streamlit dashboard for the saved results.
 
-## Objectives
+> [!IMPORTANT]
+> The `Best Time` target is a **collection-time schedule-window label**. It is not a measured plant-water-need label, irrigation-effectiveness result, or pump-status prediction. The supplied workbook is explicitly described as semi-synthetic.
 
-- Inspect the supplied workbook and its accompanying data dictionary before modeling.
-- Predict the documented binary `Best Time` window from seven sensor readings.
-- Avoid using timestamp as a model feature; use it only for chronological splitting and error analysis.
-- Compare a most-frequent-class baseline to a reproducible, shallow `DecisionTreeClassifier`.
-- Report class-sensitive metrics, confusion matrix, predictions, and saved plots.
+## Project Status
 
-## Dataset and findings
+### Implemented
 
-- **File:** `dataset/dataset.xlsx`, Excel workbook with `Data` and `Notes` sheets.
-- **Size:** 139,680 minute-level records; one row per minute from 2026-05-12 through 2026-08-16.
-- **Columns:** `Timestamp`, seven sensor readings (`Soil Moisture 1/2`, `Soil Temp1/2`, `Env Temp`, `Humidity`, `LDR`), `Keladi`, `Jasmine`, and `Best Time`.
-- **Missingness:** each of the seven sensor columns has 2,514 missing cells; `Keladi` and `Jasmine` each have 698; the target has none. There are no duplicate rows or timestamps, and the timestamps have one-minute cadence.
-- **Target meaning:** the workbook says `Best Time = 0` from 10:00–15:59 (irrigation paused) and `1` in the other collection-time windows; observed labels match this rule for all 139,680 records. The column name is broader than class 1's meaning: it includes both the stated best window and other allowed windows. It is not a demonstrated plant-water-need signal.
-- **Other label meanings:** `Keladi` and `Jasmine` identify separate irrigation events. They are excluded from model inputs and are not used as target labels.
-- **Sensor quality:** workbook notes identify soil-temperature reset values (-127 and 85 °C), impossible air-temperature/humidity readings, endpoint values, and transient spikes. The preprocessing marks documented reset/failure codes missing. Sensor endpoints and transient spikes whose individual validity cannot be established are retained and explicitly reported rather than silently discarded.
-- A detailed, generated schema/profile/quality report is written to [`outputs/evaluation/dataset_profile.md`](outputs/evaluation/dataset_profile.md) and `.json` when the workflow runs.
+- Excel dataset loading and profiling
+- Missing-value and documented sensor fault-code handling
+- Leakage-aware median imputation inside a scikit-learn pipeline
+- Chronological 80:20 train/test split
+- Majority-class baseline
+- Decision Tree Classifier
+- Saved evaluation metrics and per-row predictions
+- Ten generated Matplotlib/Seaborn figures
+- Saved-model reload verification
+- Interactive Streamlit dashboard for existing artifacts
+- Jupyter notebook that runs the same workflow
 
-## Methodology
+### Not Implemented
 
-1. Parse the Excel `Data` sheet, validate required columns and timestamps, and summarize the `Notes` sheet.
-2. Keep the seven numeric sensor readings as inputs. Exclude `Timestamp`, `Keladi`, and `Jasmine` from model features.
-3. Use a chronological 80% train / 20% test split with no shuffling. At the default settings, the test period is the final 27,936 minutes.
-4. Apply documented fault-code handling and median imputation in a scikit-learn `Pipeline`; the imputer is fitted on training data only. Trees do not need feature scaling.
-5. Compare a most-frequent-class `DummyClassifier` against a `DecisionTreeClassifier` limited to depth 5 and 100 observations per leaf (random seed 429).
-6. Report accuracy, class-1 precision/recall/F1, macro-F1, classification report, confusion matrices, actual-versus-predicted rows, and error rates by hour.
+- Physical irrigation hardware
+- Live sensor integration
+- Pump or relay control
+- Safety interlocks
+- Cloud deployment
+- Real-time prediction service
+- Validated agronomic decision-making
 
-Since `Best Time` is determined directly by collection time, sensor patterns may serve as proxies for time-of-day. Excluding timestamp prevents direct input leakage, but does **not** show that the learned associations are causal, agronomically meaningful, or useful for deciding whether a plant needs water. The chronological holdout reduces minute-level time-series leakage compared with random splitting.
+The Streamlit application is a **saved-results dashboard**, not a live control or inference system.
 
-## Technologies
+## Critical Academic Interpretation
 
-Python 3.10+, pandas, NumPy, scikit-learn, Matplotlib, Seaborn, openpyxl, joblib, Jupyter, Streamlit, and Plotly.
+The workbook's `Notes` sheet defines the target exactly as follows:
 
-## Project structure
+- **Class 0:** `10:00-15:59`; documented as irrigation halted/the worst time because temperatures are highest.
+- **Class 1:** `20:00-04:59` and the two allowed schedule periods `05:00-09:59` and `16:00-19:59`.
+
+Class 1 is therefore not a pure "best-time" class. It combines the stated best window with allowed periods that the notes say are not necessarily the best time to water.
+
+The label matches the timestamp rule in all 139,680 rows. The model does not receive `Timestamp`, but it may still learn indirect time-of-day associations through sensors such as LDR. This is not evidence of plant-water need or causal irrigation value.
+
+## Dataset
+
+| Item | Exact value |
+|---|---|
+| File | `dataset/dataset.xlsx` |
+| Format | Excel workbook (`.xlsx`) |
+| Sheets | `Data`, `Notes` |
+| Data shape | 139,680 rows × 11 columns |
+| Timestamp range | 2026-05-12 00:00:00 to 2026-08-16 23:59:00 |
+| Cadence | One minute |
+| Duplicate rows | 0 |
+| Duplicate timestamps | 0 |
+
+The `Data` sheet contains:
+
+`Timestamp`, `Soil Moisture 1`, `Soil Moisture 2`, `Soil Temp1`, `Soil Temp2`, `Env Temp`, `Humidity`, `LDR`, `Keladi`, `Jasmine`, and `Best Time`.
+
+The `Notes` sheet documents dataset construction, sensor quality, target meanings, event thresholds, and a 97-day source/environment mapping. It describes the workbook as semi-synthetic:
+
+- Environmental columns are based on real logs.
+- Soil-moisture readings are simulated.
+- Irrigation event targets are simulated.
+- Noise, missing values, sensor outliers, and label flips were deliberately added.
+- 88 indoor days and 9 outdoor days were retained and placed back-to-back in a continuous date range.
+
+The clean version mentioned by the workbook, `irrigation_continuous_corrected_v5.xlsx`, is not present in this repository.
+
+### Dataset Profile
+
+- The detailed machine-readable profile is available at [`outputs/evaluation/dataset_profile.json`](outputs/evaluation/dataset_profile.json).
+- The human-readable profile is available at [`outputs/evaluation/dataset_profile.md`](outputs/evaluation/dataset_profile.md).
+
+## Target and Class Distribution
+
+| Target value | Meaning | Full-dataset count |
+|---|---|---:|
+| 0 | 10:00-15:59 irrigation pause | 34,920 |
+| 1 | Other schedule windows | 104,760 |
+
+The chronological holdout contains:
+
+| Holdout class | Count |
+|---|---:|
+| 0 | 6,936 |
+| 1 | 21,000 |
+
+Target generation was not performed by this project. The workbook generated/assigned `Best Time` by collection hour, and the implementation verifies that 139,680 of 139,680 labels match the documented rule.
+
+`Keladi` and `Jasmine` are documented as separate irrigation-event indicators:
+
+- `1` = irrigation event in progress
+- `0` = no irrigation event
+
+They are not used as model inputs or as targets in this experiment. The workbook documents 698 missing cells in each event column and 1% random label flips for their values.
+
+## Model Inputs
+
+The final model contract contains exactly seven features:
+
+1. `Soil Moisture 1`
+2. `Soil Moisture 2`
+3. `Soil Temp1`
+4. `Soil Temp2`
+5. `Env Temp`
+6. `Humidity`
+7. `LDR`
+
+`Timestamp`, `Keladi`, and `Jasmine` are excluded from model inputs.
+
+## Missing Values and Cleaning
+
+| Column | Missing values |
+|---|---:|
+| `Soil Moisture 1` | 2,514 |
+| `Soil Moisture 2` | 2,514 |
+| `Soil Temp1` | 2,514 |
+| `Soil Temp2` | 2,514 |
+| `Env Temp` | 2,514 |
+| `Humidity` | 2,514 |
+| `LDR` | 2,514 |
+| `Keladi` | 698 |
+| `Jasmine` | 698 |
+| `Best Time` | 0 |
+
+There are 16,621 rows with at least one missing sensor input and no rows with every sensor input missing.
+
+The implementation applies these documented fault-code replacements before imputation:
+
+- Replace `Soil Temp1` and `Soil Temp2` values of `-127` or `85` with missing.
+- Replace `Env Temp` values below 1 and exactly 114 with missing.
+- Replace `Humidity` values above 100 with missing.
+- Replace humidity with missing for paired failed-DHT rows where `Env Temp < 1` and `Humidity == 0`.
+
+Other endpoint readings and candidate outliers are retained because the workbook does not allow reliable row-by-row classification of those values as valid or invalid.
+
+## Preprocessing and Data Leakage
+
+The model uses a scikit-learn pipeline containing:
+
+```text
+SimpleImputer(strategy="median")
+DecisionTreeClassifier(...)
+```
+
+The imputer is fitted only on training data. No scaling is used, as a decision tree does not require it. No target values are imputed or generated.
+
+The fixed fault-code cleaning is outside the serialized estimator pipeline. The `prepare_model_features()` function must be applied consistently to future model input.
+
+There is no direct timestamp or target leakage: `Timestamp` is excluded from model features. However, sensor readings—especially LDR—can act as indirect proxies for time of day because `Best Time` itself is defined by collection time.
+
+## Train/Test Split
+
+The split is:
+
+- First 111,744 rows: training
+- Final 27,936 rows: test
+- No shuffling
+- Test period: 2026-07-28 14:24 through 2026-08-16 23:59
+- Default test fraction: 0.20
+
+The split is implemented by [`src/preprocessing.py`](src/preprocessing.py), using the timestamp-ordered dataframe and `boundary = int(len(dataframe) * (1 - test_size))`.
+
+It is chronological in the supplied reconstructed series. It is not independent validation across new seasons, locations, devices, or fields.
+
+## Models
+
+### Baseline
+
+- Library: scikit-learn
+- Algorithm: `DummyClassifier`
+- Strategy: `most_frequent`
+- Random state: not applicable
+
+### Final Model
+
+- Library: scikit-learn
+- Algorithm: `DecisionTreeClassifier`
+- `max_depth=5`
+- `min_samples_leaf=100`
+- `random_state=429`
+- Imputation: training-only median imputation
+
+The baseline and final model are both fitted in [`src/train.py`](src/train.py). No other trained models are implemented. The fitted artifact is saved to [`models/trained_model.joblib`](models/trained_model.joblib).
+
+## Evaluation Results
+
+Results use class 1 as the positive class for precision, recall, and F1.
+
+| Model | Accuracy | Precision (1) | Recall (1) | F1 (1) | Macro-F1 |
+|---|---:|---:|---:|---:|---:|
+| Most-frequent baseline | 0.751718 | 0.751718 | 1.000000 | 0.858264 | 0.429132 |
+| Decision Tree | 0.810102 | 0.877883 | 0.868143 | 0.872986 | 0.748439 |
+
+The complete JSON metrics are in [`outputs/evaluation/metrics.json`](outputs/evaluation/metrics.json).
+
+### Per-Class Decision-Tree Report
+
+| Class | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| 0 | 0.613754 | 0.634371 | 0.623892 | 6,936 |
+| 1 | 0.877883 | 0.868143 | 0.872986 | 21,000 |
+| Macro average | 0.745818 | 0.751257 | 0.748439 | 27,936 |
+| Weighted average | 0.812305 | 0.810102 | 0.811140 | 27,936 |
+
+The complete report is in [`outputs/evaluation/classification_report.json`](outputs/evaluation/classification_report.json).
+
+### Confusion Matrix
+
+Rows are actual classes and columns are predicted classes:
+
+```text
+                 Predicted 0  Predicted 1
+Actual 0              4,400        2,536
+Actual 1              2,769       18,231
+```
+
+The decision tree makes 5,305 errors out of 27,936 test records: an 18.99% misclassification rate.
+
+For class 1 as positive:
+
+- False positives: 2,536
+- False negatives: 2,769
+
+The baseline's confusion matrix is:
+
+```text
+                 Predicted 0  Predicted 1
+Actual 0                  0        6,936
+Actual 1                  0       21,000
+```
+
+### Supporting Evaluation Files
+
+- [`outputs/evaluation/metrics.json`](outputs/evaluation/metrics.json) - aggregate metrics and confusion matrices
+- [`outputs/evaluation/classification_report.json`](outputs/evaluation/classification_report.json) - per-class, macro, and weighted reports
+- [`outputs/evaluation/test_predictions.csv`](outputs/evaluation/test_predictions.csv) - timestamp, actual, tree prediction, baseline prediction, and error flag
+- [`outputs/evaluation/error_analysis_by_hour.csv`](outputs/evaluation/error_analysis_by_hour.csv) - hourly observations, errors, and error rates
+- [`outputs/evaluation/training_summary.json`](outputs/evaluation/training_summary.json) - split summary and saved metrics
+- [`outputs/evaluation/feature_importance.csv`](outputs/evaluation/feature_importance.csv) - impurity-based tree feature importance
+
+The saved impurity importance is led by LDR at 0.816094. It is a model-association measure, not a causal or agronomic finding.
+
+## Generated Visualizations
+
+All plots are stored in [`outputs/figures/`](outputs/figures/).
+
+| File | What it demonstrates |
+|---|---|
+| [`sensor_distributions.png`](outputs/figures/sensor_distributions.png) | Distribution of the seven sensor features, with histograms and KDE curves |
+| [`missing_values.png`](outputs/figures/missing_values.png) | Missing percentage by column and sampled missingness pattern |
+| [`correlation_heatmap.png`](outputs/figures/correlation_heatmap.png) | Correlation among sensors and label columns |
+| [`soil_moisture_timeline.png`](outputs/figures/soil_moisture_timeline.png) | Both soil-moisture readings during the first three recorded days |
+| [`environmental_hourly_profiles.png`](outputs/figures/environmental_hourly_profiles.png) | Hourly mean air temperature, humidity, and LDR |
+| [`target_distribution.png`](outputs/figures/target_distribution.png) | Full-dataset class 0 and class 1 distribution |
+| [`confusion_matrix.png`](outputs/figures/confusion_matrix.png) | Decision-tree holdout confusion matrix |
+| [`model_performance_comparison.png`](outputs/figures/model_performance_comparison.png) | Baseline versus decision-tree metrics |
+| [`test_predictions_timeline.png`](outputs/figures/test_predictions_timeline.png) | Actual versus predicted labels during the first two holdout days |
+| [`error_rate_by_hour.png`](outputs/figures/error_rate_by_hour.png) | Hourly decision-tree error rate on the holdout |
+
+## Streamlit Results Dashboard
+
+The dashboard reads saved metrics and figures; it does not retrain the model or create new predictions.
+
+Pages:
+
+1. Overview
+2. Model Performance
+3. Prediction Analysis
+4. Sensor and Feature Analysis
+5. Hourly Error Analysis
+6. Dataset and Methodology
+
+Launch it from the project root:
+
+```powershell
+streamlit run dashboard.py
+```
+
+The dashboard shows missing-artifact notices when saved files cannot be loaded.
+
+## Technology Stack
+
+- Python
+- pandas
+- NumPy
+- scikit-learn
+- openpyxl
+- Matplotlib
+- Seaborn
+- Joblib
+- Jupyter
+- Streamlit
+- Plotly
+
+## Project Structure
 
 ```text
 .
+├── dashboard.py
+├── README.md
+├── requirements.txt
+├── result-analysis.md
 ├── dataset/
 │   └── dataset.xlsx
+├── models/
+│   └── trained_model.joblib
 ├── notebooks/
 │   └── smart_irrigation_analysis.ipynb
-├── models/
-│   └── trained_model.joblib            # generated
-├── outputs/
-│   ├── evaluation/                     # generated reports and predictions
-│   └── figures/                        # generated charts
-├── .streamlit/
-│   └── config.toml                      # dashboard theme
-├── dashboard.py                        # saved-results dashboard entry point
 ├── src/
 │   ├── preprocessing.py
 │   ├── train.py
@@ -62,16 +322,14 @@ Python 3.10+, pandas, NumPy, scikit-learn, Matplotlib, Seaborn, openpyxl, joblib
 │   ├── dashboard_data.py
 │   ├── dashboard_components.py
 │   └── dashboard_pages.py
-├── result-analysis.md
-├── requirements.txt
-└── README.md
+└── outputs/
+    ├── evaluation/
+    └── figures/
 ```
-
-The original workbook is kept in its existing `dataset/` location; it is not duplicated or moved.
 
 ## Installation
 
-From the project root:
+Python 3.10 or newer is recommended.
 
 ```powershell
 py -3.10 -m venv .venv
@@ -80,99 +338,79 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-## Run the project
+## Run the Notebook
 
-Train, profile, evaluate, save charts, and create `models/trained_model.joblib`:
+Open [`notebooks/smart_irrigation_analysis.ipynb`](notebooks/smart_irrigation_analysis.ipynb) in VS Code or Jupyter and run all cells from top to bottom.
+
+The notebook loads the workbook, generates the profile, runs the training workflow, displays saved metrics, reloads the model, and verifies the seven-column input contract.
+
+## Retrain and Evaluate
+
+From the project root:
 
 ```powershell
 python -m src.train
 ```
 
-Re-evaluate the saved model against the same chronological holdout:
-
-```powershell
-python -m src.evaluate
-```
-
-To run the notebook, open `notebooks/smart_irrigation_analysis.ipynb` in VS Code/Jupyter and run all cells from top to bottom. The notebook executes the same training workflow and verifies the saved model's seven-feature input contract.
-
-### Launch the results dashboard
-
-Install the requirements above, then start the interactive dashboard from the project root:
-
-```powershell
-streamlit run dashboard.py
-```
-
-The dashboard reads the existing model metadata, JSON reports, prediction/error CSVs, feature-importance CSV, and saved figures. It does **not** retrain the model or generate new predictions. Missing or malformed artifacts are reported in the sidebar and affected sections show an empty state.
-
-Optional arguments:
+Optional custom paths:
 
 ```powershell
 python -m src.train --data dataset\dataset.xlsx --test-size 0.2
+```
+
+Re-evaluate the existing artifact:
+
+```powershell
 python -m src.evaluate --data dataset\dataset.xlsx --model models\trained_model.joblib
 ```
 
-## Evaluation results
+Rerunning the workflow overwrites the generated model and evaluation outputs.
 
-Results are generated from the actual workbook and written to `outputs/evaluation/metrics.json`, `classification_report.json`, `test_predictions.csv`, `error_analysis_by_hour.csv`, and `training_summary.json`. The plots are written under `outputs/figures/`.
+## Limitations
 
-| Model | Accuracy | Precision (class 1) | Recall (class 1) | F1 (class 1) | Macro-F1 |
-|---|---:|---:|---:|---:|---:|
-| Most-frequent baseline | 0.7517 | 0.7517 | 1.0000 | 0.8583 | 0.4291 |
-| Decision tree | 0.8101 | 0.8779 | 0.8681 | 0.8730 | 0.7484 |
+### Dataset Limitations
 
-These are actual results from the final 27,936 observations (2026-07-28 14:24 through 2026-08-16 23:59); the class counts are 6,936 class-0 and 21,000 class-1 rows. The baseline predicts only the majority class, so its class-0 recall is zero. The decision tree's class-0 precision/recall/F1 are 0.6138/0.6344/0.6239. Its confusion matrix (rows = actual 0/1, columns = predicted 0/1) is `[[4400, 2536], [2769, 18231]]`. The tree improves holdout accuracy by about 5.84 percentage points, but the result is for schedule-window classification only. Read it alongside the per-class report, error analysis, target definition, and semi-synthetic dataset caveat; do not interpret it as irrigation efficacy.
+- Semi-synthetic data
+- Simulated soil moisture and irrigation targets
+- Environmental sensor values derived from real logs and reconstructed schedules
+- Injected noise, missing values, outliers, and label flips
+- Retained days placed back-to-back
+- Only 97 workbook-mapped days, including 88 indoor and 9 outdoor days
 
-## Visual results
+### Target Limitations
 
-The figures below are generated by the project's existing evaluation workflow and saved in `outputs/figures/`.
+- `Best Time` is deterministic collection-time information
+- It is not an independently labeled plant-water-need outcome
+- It is not a validated irrigation-effectiveness label
+- Class 1 combines more than one schedule category
 
-### Dataset and sensor analysis
+### Model and Evaluation Limitations
 
-| Sensor distributions | Missing sensor values |
-|---|---|
-| ![Distributions of the seven sensor features](outputs/figures/sensor_distributions.png) | ![Missing-value counts across dataset columns](outputs/figures/missing_values.png) |
+- One chronological holdout rather than cross-validation or independent field tests
+- No hyperparameter search or external calibration
+- Moderate class-0 performance
+- Sensor patterns may proxy for time of day
+- Feature importance measures impurity association, not causation
+- No repeated holdouts or confidence intervals
 
-| Sensor correlation | Soil moisture over time |
-|---|---|
-| ![Correlation heatmap for sensor features](outputs/figures/correlation_heatmap.png) | ![Soil moisture timeline](outputs/figures/soil_moisture_timeline.png) |
+### Deployment Limitations
 
-| Environmental hourly profiles | Target class distribution |
-|---|---|
-| ![Environmental sensor profiles by hour](outputs/figures/environmental_hourly_profiles.png) | ![Distribution of the documented Best Time target classes](outputs/figures/target_distribution.png) |
+- No physical controller or pump
+- No live sensor pipeline
+- No safety interlocks
+- No independent agronomic validation
+- No evidence that the model improves real irrigation outcomes
 
-### Saved model evaluation
+## Academic Use
 
-| Confusion matrix | Baseline versus decision tree |
-|---|---|
-| ![Decision tree confusion matrix on the chronological holdout](outputs/figures/confusion_matrix.png) | ![Saved baseline and decision tree metric comparison](outputs/figures/model_performance_comparison.png) |
+The project is suitable for a course demonstration of data profiling, time-aware splitting, preprocessing, baseline comparison, decision-tree classification, error analysis, and saved-result visualization.
 
-| Hourly holdout errors | Holdout prediction timeline |
-|---|---|
-| ![Misclassification rate by collection hour](outputs/figures/error_rate_by_hour.png) | ![Actual and predicted classes over the holdout timeline](outputs/figures/test_predictions_timeline.png) |
+It must not be described as:
 
-These plots describe this semi-synthetic dataset and its saved test results. In particular, hourly patterns and sensor associations do not demonstrate causation, plant water need, or irrigation effectiveness.
+- Predicting actual plant water requirements
+- Predicting pump status
+- Measuring irrigation effectiveness
+- A production-ready irrigation controller
+- Field-validated smart-irrigation advice
 
-## IoT integration concept
-
-1. Soil and environmental sensors collect readings.
-2. The device formats and validates the seven expected feature values.
-3. The same trained preprocessing pipeline imputes documented missing/fault values and accepts the sensor feature columns.
-4. The model emits a `Best Time` schedule-window prediction.
-5. A separately designed irrigation controller could combine that schedule signal with agronomic policy, safety limits, manual overrides, and verified plant-water status before deciding what action to take.
-
-Only steps 2–4 are demonstrated in software here. There is no physical hardware, pump-control code, safety interlock, or cloud deployment in this project.
-
-## Limitations and future work
-
-- Semi-synthetic data and simulated irrigation targets limit external validity.
-- The target is a deterministic collection-time policy, not a ground-truth irrigation requirement; a clock-based rule may be more transparent than ML for this label.
-- Sensor variables and the target may be correlated through time-of-day; sensor-only classification does not establish causal value.
-- Workbook notes report injected noise, outliers, and label errors. Some transient spikes and boundary readings are retained because a reliable row-by-row distinction from valid readings is not available in the workbook.
-- A 20% chronological holdout from one synthetic series is not a substitute for testing on new seasons, locations, crops, devices, and independently labeled irrigation outcomes.
-- Future work should obtain the actual target-generation/plant-water policy, retain real ground-truth soil-water or irrigation decisions, validate sensor calibration, test on independent farms/seasons, and only then consider a fail-safe hardware integration.
-
-## Reproducibility
-
-The chronological split, decision-tree random seed, feature list, model parameters, and training-row count are saved with the model artifact. All generated evaluation outputs are reproducible by rerunning `python -m src.train` with the same workbook and dependencies.
+For real deployment, the project would first need independently collected sensor and soil-water or irrigation-outcome labels, calibration, cross-season/device validation, and a fail-safe controller with manual overrides.
