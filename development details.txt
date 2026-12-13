@@ -1,0 +1,383 @@
+SMART IRRIGATION SYSTEM - DEVELOPMENT DETAILS
+================================================
+
+1. PROJECT ER UDDESSHO
+----------------------
+Ei project Excel workbook-er sensor data niye data quality audit kore,
+documented "Best Time" label classify kore, model evaluate kore ebong saved
+result dekhanor jonno Streamlit dashboard dey.
+
+Guruttopurno: ekhane "Best Time" mane plant-er prokrito pani dorkar ba pump
+chalano na. Workbook-e class 0 holo 10:00-15:59 irrigation-pause window; class
+1 holo onnanno schedule window. Dataset semi-synthetic. Tai ei project-er
+result-ke real farm-er validated irrigation advice hisebe use kora jabe na.
+Hardware, pump control, live sensor input ba safety interlock implement kora
+nei.
+
+2. KAJER SAMPURNO FLOW
+----------------------
+1) dataset/dataset.xlsx theke Data ebong Notes sheet load hoy.
+2) Schema, missing value, duplicate, timestamp, target distribution, fault
+   marker o documented target meaning audit kora hoy.
+3) Sensor-er documented fault/reset code missing value hisebe dhora hoy.
+4) Timestamp onujayi prothom 80% training, shesh 20% test; shuffle hoy na.
+   Timestamp model feature noy.
+5) Training data-te fit kora median imputer-er sathe majority baseline ebong
+   shallow Decision Tree train hoy.
+6) Holdout metrics, prediction, hourly error analysis, feature importance,
+   report, chart ebong trained model save hoy.
+7) Streamlit dashboard saved artifact read kore dekhey; dashboard nij theke
+   model train ba prediction generate kore na.
+
+3. ROOT-LEVEL FILE
+------------------
+
+dashboard.py
+  Ki kore: Streamlit dashboard-er entry point. Page menu toiri kore, saved
+  artifact load kore, data issue thakle notice dekhey ebong selected page render
+  kore.
+  Keno: Dashboard-er startup ebong page routing ek jaygay rakhar jonno.
+  Fol: "streamlit run dashboard.py" diye dashboard chalano jay.
+  Function:
+    main() - page configuration, sidebar navigation, saved-data load ebong
+             page renderer call kore.
+
+README.md
+  Ki kore: Project-er uddessho, data/label-er ortho, limitation, installation,
+  notebook, training, evaluation ebong dashboard run korar niyom bojhay.
+  Keno: Notun user-ke project clone korar por setup/run korte help kore.
+  Fol: Reproducible setup ebong academic interpretation-er guideline pawa jay.
+
+requirements.txt
+  Ki kore: Python dependency ebong supported version range list kore (pandas,
+  scikit-learn, Streamlit, plotting library, Jupyter ityadi).
+  Keno: Sob machine-e proyojoniyo package ekoi command-e install korar jonno.
+  Fol: "python -m pip install -r requirements.txt" diye environment setup hoy.
+
+result-analysis.md
+  Ki kore: Chronological holdout-er model result, per-class score, confusion
+  matrix, error-by-hour, feature importance ebong limitation byakkha kore.
+  Keno: Sudhu accuracy na dekhiye result-er shothik academic interpretation
+  dewar jonno.
+  Fol: Model baseline-er cheye bhalo holeo class 0-er bhul, time-of-day proxy
+  ebong real-world limitation sposto hoy.
+
+development details.txt
+  Ei file: Project-er file/function, karon, ebong folafoler ei development
+  reference. Source code bodlay na.
+
+devDetails.txt
+  Ki kore: Workspace-e rakha purono project brief/specification note.
+  Gurutto: .gitignore-e ei nam ignore kora; tai Git clone-e nao thakte pare.
+  Ei file-ti notun "development details.txt" theke alada.
+
+4. CONFIGURATION EBONG PACKAGE
+------------------------------
+
+.gitignore
+  Python cache, virtual environment (.venv/venv), temporary notebook file,
+  OS file, ebong devDetails.txt Git-e na pathanor niyom rakhe.
+  Keno: Machine-specific environment/cache ebong local note repository-te
+  dhuke jawa bondho korte.
+  Fol: Clone korar por notun user-ke nijer machine-e virtual environment create
+  ebong dependency install korte hoy; .venv Git-er sathe share hoy na.
+
+.streamlit/config.toml
+  Streamlit-er dark theme, background, text ebong primary color set kore.
+  Fol: Dashboard-e consistent dark visual style dekha jay.
+
+src/__init__.py
+  src directory-ke Python package hisebe chinay.
+  Fol: "python -m src.train" ebong "python -m src.evaluate" command kaj kore.
+
+5. DATA EBONG MODEL FILE
+------------------------
+
+dataset/dataset.xlsx
+  Main input workbook. "Data" sheet-e timestamp, duiti soil moisture, duiti
+  soil temperature, environmental temperature, humidity, LDR, Keladi, Jasmine,
+  Best Time ache. "Notes" sheet-e target, event label ebong data-quality issue
+  somporke documentation ache.
+  Keno: Analysis/training-er source data; target nij theke invent kora hoyni.
+
+models/trained_model.joblib
+  Training workflow-e toiri serialized artifact. Ete Decision Tree pipeline,
+  baseline, feature/target nam, training row count ebong reproducibility
+  metadata thake.
+  Keno: Protibar model train na kore saved model reload/inspect/evaluate korar
+  jonno.
+  Fol: Dashboard metadata porte pare; evaluate command saved model use korte
+  pare. Artifact-ti trusted project-er file hisebei load korte hobe.
+
+6. NOTEBOOK
+-----------
+
+notebooks/smart_irrigation_analysis.ipynb
+  Course/demo-r step-by-step Jupyter interface.
+  Cell-er kaj:
+    - Project root ebong Python import path thik kore.
+    - Workbook load kore ebong sample/target notes dekhey.
+    - Dataset profile, missing value, duplicate, target rule mismatch dekhey.
+    - run_training() diye puro reproducible training/evaluation workflow chalay.
+    - Classification report ebong holdout prediction dekhey.
+    - Saved model reload kore feature input contract check ebong sample
+      prediction kore.
+  Notebook-e alada reusable def/function nei; src package-er function reuse
+  kore.
+
+7. src/preprocessing.py
+-----------------------
+Dataset load, profile/audit, feature cleaning ebong chronological split-er
+sob reusable logic ekhane.
+
+Constants:
+  PROJECT_ROOT - project root path.
+  DEFAULT_DATA_PATH - dataset/dataset.xlsx.
+  DATA_SHEET, NOTES_SHEET - workbook sheet nam.
+  TIMESTAMP_COLUMN, TARGET_COLUMN - timestamp/target column nam.
+  FEATURE_COLUMNS - model-er sat-ti sensor feature.
+  REQUIRED_COLUMNS - workbook-e dorkar sob column.
+
+Functions:
+  load_dataset(path)
+    Workbook-er Data sheet ebong thakle Notes sheet pore; column/timestamp
+    validate kore. Invalid/missing workbook/schema hole error dey.
+    Fol: training-er jonno dataframe ebong workbook-er documented note pawa jay.
+
+  _json_value(value)
+    NumPy/pandas value-ke JSON-e lekhar moto native value-te convert kore.
+    Fol: Profile JSON serialize kora jay.
+
+  create_dataset_profile(dataframe, notes, workbook_path)
+    Schema, types, statistics, missingness, unique value, duplicate, timestamp
+    cadence/range, target count/rule mismatch, fault marker ebong IQR candidate
+    audit kore.
+    Fol: Data somporke machine-readable full profile toiri hoy.
+
+  write_dataset_profile(profile, output_directory)
+    dataset_profile.json ebong dataset_profile.md save kore.
+    Fol: Machine-readable audit ebong manusher porar report duita-i thake.
+
+  prepare_model_features(dataframe)
+    Shudhu sat-ti sensor feature ney; documented reset/failure code ebong
+    invalid sensor value missing kore.
+    Fol: Model-er input contract thik thake; target/time/event column input-e
+    dhuke na.
+
+  chronological_split(dataframe, test_size=0.2)
+    Timestamp sorted/unique, target binary ebong split valid kina check kore.
+    Shuffle chara shuru-r ongsho training, shesh ongsho test kore; test row
+    metadata-o return kore.
+    Fol: Future record training-e chole ashar risk komay; Timestamp feature
+    hisebe model-e jay na.
+
+8. src/train.py
+---------------
+Full pipeline orchestration: profile, chart, split, train, evaluate, save.
+
+Constants:
+  DEFAULT_MODEL_PATH - models/trained_model.joblib.
+  DEFAULT_OUTPUT_PATH - outputs/.
+  RANDOM_STATE - reproducible tree setting (429).
+
+Functions:
+  build_training_pipeline(model)
+    Median SimpleImputer ebong estimator-ke scikit-learn Pipeline-e rakhe.
+    Fol: Imputer sudhu training data-te fit hoy; test data diye preprocessing
+    fit hoy na (data leakage komay).
+
+  run_training(data_path, model_path, output_path, test_size)
+    Dataset load/profile kore, exploratory chart toiri kore, chronological
+    split kore, majority baseline ebong depth-limited Decision Tree train kore.
+    Model save/reload kore sample prediction verify kore; metrics, report,
+    prediction, feature importance, summary o evaluation chart save kore.
+    Fol: Ekbar run-e reproducible model ebong dashboard-er dorkar shob artifact
+    toiri/refresh hoy.
+
+  main()
+    --data, --model, --output, --test-size CLI argument ney, run_training()
+    chalay, summary JSON hisebe print kore.
+    Fol: "python -m src.train" ebong custom path diye training kora jay.
+
+9. src/evaluate.py
+------------------
+Classification score calculate, hourly error analysis, ebong result save kore.
+
+Functions:
+  evaluate_classifiers(models, x_test, y_test)
+    Protiti model-er accuracy, class-1 precision/recall/F1, macro-F1,
+    classification report, confusion matrix return kore.
+    Fol: Baseline ebong tree eki holdout-e tulona kora jay.
+
+  build_error_analysis(test_rows, y_test, predictions)
+    Test timestamp diye collection hour onujayi observation, error, error-rate
+    group kore. Timestamp model input noy; ekhane sudhu analysis-e use hoy.
+    Fol: Kon ghontay beshi mistake hoy ta dekha jay.
+
+  save_evaluation_outputs(models, x_test, y_test, test_rows, output_directory)
+    Metrics/report JSON, row-by-row test_predictions.csv, ebong
+    error_analysis_by_hour.csv save kore.
+    Fol: Result porobortite dashboard/report-e use kora jay.
+
+  main()
+    Saved model o data load kore matching chronological split validate kore,
+    evaluation output abar generate kore.
+    Fol: "python -m src.evaluate" diye saved model re-evaluate hoy; training
+    abar korte hoy na.
+
+10. src/visualize.py
+--------------------
+Matplotlib/Seaborn diye report-er chart create kore.
+
+  _save(figure, path)
+    Output folder create, figure layout thik, PNG save ebong figure close kore.
+
+  create_exploratory_figures(dataframe, figures_directory)
+    Sensor distribution, missing value, correlation, soil-moisture timeline,
+    hourly environmental profile, target distribution chart kore.
+    Fol: Dataset-er pattern/quality chokhe dekha jay.
+
+  create_evaluation_figures(test_rows, x_test, y_test, models, metrics,
+                            figures_directory)
+    Confusion matrix, baseline/tree comparison, actual-vs-predicted timeline,
+    hourly error rate chart kore.
+    Fol: Holdout performance ebong error pattern visual hoy.
+
+11. src/dashboard_data.py
+-------------------------
+Dashboard-er jonno disk-e save kora report/model metadata load ebong validate
+kore. Model fit/predict kore na.
+
+DashboardData
+  Validated metrics, report, profile, prediction, hourly error, feature
+  importance, model metadata, figure path ebong issue notice rakhar dataclass.
+
+Cached read helpers:
+  _read_json_cached(), _read_csv_cached(), _read_text_cached()
+    JSON/CSV/text file cache kore pore; file modification time cache refresh-e
+    use hoy.
+  _read_model_metadata_cached()
+    Saved joblib artifact-er pipeline theke estimator o configuration metadata
+    ber kore; prediction chalaye na.
+
+Read helpers:
+  _read_json(), _read_csv(), _read_markdown()
+    File existence, read/parse error ebong expected column/key check kore.
+    Problem hole silent success na diye issue list-e notice rakhe.
+
+Validation helpers:
+  _validate_metrics() - required metric, class count, range, confusion matrix
+    shape/count thik kina check kore.
+  _validate_predictions() - timestamp, binary class, error flag ebong row count
+    validate kore.
+  _validate_error_by_hour() - ghonta, count, rate ebong rate calculation check
+    kore.
+  _validate_profile() - dataset dimensions/statistics-er type/range check kore.
+  _validate_training_summary() - row count valid kina check kore.
+  _read_model_metadata() - model file ache/readable ebong feature metadata
+    valid kina check kore.
+
+  load_dashboard_data()
+    Shob saved artifact load/validate kore DashboardData return kore. Missing ba
+    invalid output hole issue record kore, dashboard-ke available data dekhanor
+    sujog dey.
+    Fol: Dashboard kholar shomoy model retrain hoy na; artifact problem dhora
+    gele user notice pay.
+
+12. src/dashboard_components.py
+-------------------------------
+Reusable Plotly chart ebong metric card helper.
+
+  render_metric_row(items) - ek row-te consistent metric card render kore.
+  _apply_dark_layout(figure, title) - shared dark theme/layout/chart styling dey.
+  comparison_chart(metrics) - baseline ebong tree metric compare kore.
+  class_distribution_chart(class_counts) - actual class count bar chart kore.
+  confusion_matrix_chart(matrix) - interactive confusion matrix toiri kore.
+  prediction_class_chart(predictions) - actual/predicted class count compare kore.
+  correctness_chart(predictions) - correct-vs-incorrect donut chart kore.
+  feature_importance_chart(feature_importance) - tree feature importance plot kore.
+  hourly_error_chart(error_by_hour) - hourly error rate/count plot kore; top
+    quartile highlight-er cutoff-o return kore.
+  render_saved_figure(title, path) - existing PNG dekhey; file na pele notice dey.
+
+Fol: Dashboard-er chart sob page-e ekrokom dekhay ebong common logic repeat hoy na.
+
+13. src/dashboard_pages.py
+--------------------------
+Dashboard-er protiti tab/page-er UI ebong saved-data presentation.
+
+Shared helpers:
+  _show_artifact_error(label) - kon saved artifact unavailable ta sposto kore.
+  _score_label(value) - score 4 decimal-e format kore; invalid hole N/A.
+  _model_display_name(metadata) - estimator-er readable name dey.
+  _metrics_for(data) - validated metrics ber kore; na thakle notice dey.
+  _sensor_statistics(profile) - sat-ti feature-er saved stats table toiri kore.
+
+Page renderers:
+  render_overview(data) - project overview, data/model size, headline score,
+    class distribution ebong comparison.
+  render_performance(data) - score, class-wise report, baseline compare, matrix.
+  render_predictions(data) - saved prediction filter/search/page kore dekhey.
+  render_sensor_analysis(data) - feature importance, profile statistics ebong
+    saved sensor chart dekhey.
+  render_error_analysis(data) - hourly error count/rate ebong peak error hour
+    dekhey.
+  render_methodology(data) - dataset, missingness, target, saved model
+    preprocessing ebong academic limitation byakkha kore.
+
+Fol: Dashboard-er Overview, Performance, Prediction, Sensor, Error ebong
+Methodology page pawa jay.
+
+14. outputs/evaluation/
+-----------------------
+Training/evaluation code-er generated result; source code noy.
+
+  dataset_profile.json - shompurno machine-readable dataset audit.
+  dataset_profile.md - manusher porar audit report.
+  metrics.json - baseline/tree metrics, class count, confusion matrix.
+  classification_report.json - class-wise precision/recall/F1/support.
+  test_predictions.csv - protiti chronological test row-er actual, model,
+    baseline prediction ebong error flag.
+  error_analysis_by_hour.csv - test hour onujayi observation/error/rate.
+  feature_importance.csv - Decision Tree-r feature importance.
+  training_summary.json - row count, test date, score, model location ebong
+    saved-model verification summary.
+
+15. outputs/figures/
+--------------------
+Training workflow-e generate howa PNG chart:
+
+  sensor_distributions.png - sat sensor-er distribution.
+  missing_values.png - column missingness ebong sample pattern.
+  correlation_heatmap.png - sensor/label correlation.
+  soil_moisture_timeline.png - prothom tin diner soil moisture.
+  environmental_hourly_profiles.png - hour onujayi temperature, humidity, LDR.
+  target_distribution.png - Best Time class count.
+  confusion_matrix.png - Decision Tree holdout confusion matrix.
+  model_performance_comparison.png - baseline vs tree score.
+  test_predictions_timeline.png - holdout-er prothom dui dine actual/prediction.
+  error_rate_by_hour.png - holdout-er ghonta-vittik error rate.
+
+16. ACADEMIC REPORTS
+--------------------
+Academic Report/Iot-theory-232-16-009.docx ebong
+Academic Report/iot_ML-project-report.docx course/project report document.
+Egulo code execute kore na; project-er academic explanation/report-er jonno.
+
+17. RUN COMMAND
+---------------
+Dependency install:
+  python -m pip install -r requirements.txt
+
+Model train ebong shob output regenerate:
+  python -m src.train
+
+Saved model diye evaluation:
+  python -m src.evaluate
+
+Saved-results dashboard:
+  streamlit run dashboard.py
+
+Virtual environment (.venv) Git-e nei ebong clone-er por protiti machine-e
+alada kore create korte hoy. Dashboard-er jonno proyojoniyo saved model,
+evaluation output ebong chart repository-te thakte hobe.
